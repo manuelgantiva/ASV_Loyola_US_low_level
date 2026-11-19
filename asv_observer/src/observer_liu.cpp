@@ -185,9 +185,9 @@ private:
                     sig=-1;
                 }
                 
-                IGp(2,0) = ( (Xu[1]*sum_1)+(Xu[2]*delta_mean_i) )*0.1;
-                IGp(3,0) = ( (Xv[1]*sum_1*(1-beta_i)*sig)+(Xv[2]*delta_mean_i*delta_diff_i)+(Xv[3]*delta_mean_i*(1-beta_i)*sig)+(Xv[4]*delta_diff_i/2.0) )*0.1;
-                IGpsi(1,0) = ( (Xr[1]*sum_1*(1-beta_i)*sig)+(Xr[2]*delta_mean_i*delta_diff_i)+(Xr[3]*delta_mean_i*(1-beta_i)*sig)+(Xr[4]*delta_diff_i/2.0) )*0.1;
+                IGp(2,0) = ( (Xu[0]*sum_1)+(Xu[1]*delta_mean_i) )*0.1;
+                IGp(3,0) = ( (Xv[0]*sum_1*(1-beta_i)*sig)+(Xv[1]*delta_mean_i*delta_diff_i)+(Xv[2]*delta_mean_i*(1-beta_i)*sig)+(Xv[3]*delta_diff_i/2.0) )*0.1;
+                IGpsi(1,0) = ( (Xr[0]*sum_1*(1-beta_i)*sig)+(Xr[1]*delta_mean_i*delta_diff_i)+(Xr[2]*delta_mean_i*(1-beta_i)*sig)+(Xr[3]*delta_diff_i/2.0) )*0.1;
 
                 Lp=Tp.inverse()*PpWp*R2T; 
 
