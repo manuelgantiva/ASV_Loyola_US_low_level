@@ -160,6 +160,22 @@ public:
         subscriber_state_estimate_ukf_lowrate = this->create_subscription<asv_interfaces::msg::StateObserver>("/" + name_id + "/observer/state_observer_ukf_lowrate_unarmed",
                 rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackStateUkfLowrateUnarmed,this,std::placeholders::_1));
 
+        subscriber_state_estimate_zkf = this->create_subscription<std_msgs::msg::Float64MultiArray>("/" + name_id + "/observer/state_zkf_multi_rate",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackStateZkf,this,std::placeholders::_1));
+        subscriber_observer_state_zkf = this-> create_subscription<asv_interfaces::msg::StateObserver>("/" + name_id + "/observer/state_observer_zkf_multi_rate",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackObserverStateZkf, this, std::placeholders::_1));
+        subscriber_state_estimate_zkf_min = this->create_subscription<std_msgs::msg::Float64MultiArray>("/" + name_id + "/observer/state_zkf_multi_rate_min",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackStateZkfMin,this,std::placeholders::_1));
+        subscriber_observer_state_zkf_min = this-> create_subscription<asv_interfaces::msg::StateObserver>("/" + name_id + "/observer/state_observer_zkf_multi_rate_min",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackObserverStateZkfMin, this, std::placeholders::_1));
+        subscriber_state_estimate_zkf_max = this->create_subscription<std_msgs::msg::Float64MultiArray>("/" + name_id + "/observer/state_zkf_multi_rate_max",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackStateZkfMax,this,std::placeholders::_1));
+        subscriber_observer_state_zkf_max = this-> create_subscription<asv_interfaces::msg::StateObserver>("/" + name_id + "/observer/state_observer_zkf_multi_rate_max",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackObserverStateZkfMax, this, std::placeholders::_1));
+        subscriber_diagnostics_zkf = this-> create_subscription<std_msgs::msg::Float64MultiArray>("/" + name_id + "/observer/zkf_multi_rate_diagnostics",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackDiagnosticsZkf, this, std::placeholders::_1));
+        subcriber_observer_state_zkf_lowrate = this-> create_subscription<asv_interfaces::msg::StateObserver>("/" + name_id + "/observer/state_observer_zkf_multi_rate_lowrate",
+                rclcpp::SensorDataQoS(), std::bind(&BagRecordNode::callbackObserverStateZkfLowrate, this, std::placeholders::_1));
     	RCLCPP_INFO(this->get_logger(), "Bag Record Node has been started.");
     }
 
@@ -349,6 +365,71 @@ private:
         if(armed==true){
             rclcpp::Time time_stamp = this->now();
             writer_->write(msg, "/" + name_id + "/observer/state_observer_ukf_lowrate_unarmed", "asv_interfaces/msg/StateObserver", time_stamp);
+        }
+    }
+
+    void callbackObserverStateZkf(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_observer_zkf_multi_rate", "asv_interfaces/msg/StateObserver", time_stamp);
+        }
+    }
+
+    void callbackObserverStateZkfLowrate(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_observer_zkf_multi_rate_lowrate", "asv_interfaces/msg/StateObserver", time_stamp);
+        }
+    }
+
+    void callbackObserverStateZkfMin(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_observer_zkf_multi_rate_min", "asv_interfaces/msg/StateObserver", time_stamp);
+        }
+    }
+
+    void callbackObserverStateZkfMax(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_observer_zkf_multi_rate_max", "asv_interfaces/msg/StateObserver", time_stamp);
+        }
+    }
+
+    void callbackStateZkf(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_zkf_multi_rate", "std_msgs/msg/Float64MultiArray", time_stamp);
+        }
+    }
+
+
+    void callbackStateZkfMin(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_zkf_multi_rate_min", "std_msgs/msg/Float64MultiArray", time_stamp);
+        }
+    }
+
+    void callbackStateZkfMax(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/state_zkf_multi_rate_max", "std_msgs/msg/Float64MultiArray", time_stamp);
+        }
+    }
+
+    void callbackDiagnosticsZkf(const std::shared_ptr<rclcpp::SerializedMessage> msg) 
+    {
+        if(armed==true){
+            rclcpp::Time time_stamp = this->now();
+            writer_->write(msg, "/" + name_id + "/observer/zkf_multi_rate_diagnostics", "std_msgs/msg/Float64MultiArray", time_stamp);
         }
     }
 
@@ -629,6 +710,14 @@ private:
     rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr subscriber_state_estimate_ukf_unarmed;
     rclcpp::Subscription<asv_interfaces::msg::StateObserver>::SharedPtr subscriber_observer_state_ukf_unarmed;
     rclcpp::Subscription<asv_interfaces::msg::StateObserver>::SharedPtr subscriber_state_estimate_ukf_lowrate;
+    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr subscriber_state_estimate_zkf;
+    rclcpp::Subscription<asv_interfaces::msg::StateObserver>::SharedPtr subscriber_observer_state_zkf;
+    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr subscriber_state_estimate_zkf_min;
+    rclcpp::Subscription<asv_interfaces::msg::StateObserver>::SharedPtr subscriber_observer_state_zkf_min;
+    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr subscriber_state_estimate_zkf_max;
+    rclcpp::Subscription<asv_interfaces::msg::StateObserver>::SharedPtr subscriber_observer_state_zkf_max;
+    rclcpp::Subscription<std_msgs::msg::Float64MultiArray>::SharedPtr subscriber_diagnostics_zkf;
+    rclcpp::Subscription<asv_interfaces::msg::StateObserver>::SharedPtr subcriber_observer_state_zkf_lowrate;
 };
 
 int main(int argc, char **argv)

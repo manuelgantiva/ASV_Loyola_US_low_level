@@ -5,6 +5,7 @@
 #include "std_msgs/msg/float64_multi_array.hpp" // UKF output state vector
 #include "asv_interfaces/msg/state_observer.hpp" // Custom state observer message
 #include "rcl_interfaces/msg/set_parameters_result.hpp" // Parameter change callback result
+#include <chrono>                               // Monotonic clock for startup delay
 
 
 #include <tf2/LinearMath/Quaternion.h>          // Quaternion utilities
@@ -209,6 +210,8 @@ public:
     // Example: Ts = 10 ms => 100 Hz
     declare_parameter<double>("Ts", 10.0);
     declare_parameter<double>("gravity", 9.81);
+    // Delay between arming and starting the UKF, in seconds
+    declare_parameter<double>("startup_delay_sec", 0.7);
 
 
     // Identified model parameters
@@ -242,7 +245,16 @@ public:
     my_id_   = get_parameter("my_id").as_string();
     Ts_ms_   = get_parameter("Ts").as_double();
     gravity_ = get_parameter("gravity").as_double();
+    startup_delay_sec_ =
+        get_parameter("startup_delay_sec").as_double();
 
+    // Reject invalid delays
+    if (!std::isfinite(startup_delay_sec_) ||
+        startup_delay_sec_ < 0.0)
+    {
+        throw std::runtime_error(
+            "startup_delay_sec must be finite and >= 0.0");
+    }
 
     // Convert milliseconds -> seconds
     dt_ = Ts_ms_ / 1000.0;
@@ -320,7 +332,6 @@ public:
     // 4) CREATE ROS2 SUBSCRIBERS AND PUBLISHERS
     // ------------------------------------------------------------------------
 
-
     // Armed/disarmed state
     subscriber_state_ = create_subscription<mavros_msgs::msg::State>(
       "/" + my_id_ + "/mavros/state",
@@ -368,6 +379,33 @@ public:
 
 
 private:
+
+    /*
+    ============================================================================
+    HELPER: CHECK IF UKF STARTUP DELAY HAS ELAPSED
+    ============================================================================
+
+    This function must be called while data_mutex_ is locked.
+
+    Returns true only when:
+    1) The vehicle is armed.
+    2) The arming time has been recorded.
+    3) The configured waiting period has elapsed.
+    */
+    bool startupReadyLocked() const
+    {
+        if (!armed_ || !arm_time_valid_) {
+            return false;
+        }
+
+        const double elapsed =
+            std::chrono::duration<double>(
+                SteadyClock::now() - armed_since_
+            ).count();
+
+        return elapsed >= startup_delay_sec_;
+    }
+
   /*
   ============================================================================
   CONSTANTS
@@ -1124,7 +1162,8 @@ private:
   ============================================================================
   CALLBACK: ARMED / DISARMED STATE
   ============================================================================
-  */
+  
+  
   void callbackStateData(const mavros_msgs::msg::State::SharedPtr msg)
   {
     RCLCPP_INFO_THROTTLE(
@@ -1178,6 +1217,99 @@ private:
       observer_cycle_.stamp = rclcpp::Time(0, 0, RCL_ROS_TIME);
     }
   }
+  */
+
+    /*
+  ============================================================================
+  CALLBACK: ARMED / DISARMED STATE WITH STARTUP DELAY
+  ============================================================================
+
+  Behavior:
+
+  DISARMED -> ARMED:
+      1. Record arming time.
+      2. Reset UKF.
+      3. Clear old sensor packets.
+      4. Start waiting period.
+
+  ARMED -> DISARMED:
+      1. Stop UKF.
+      2. Reset UKF.
+      3. Clear stored sensor packets.
+      4. Invalidate startup timer.
+
+  Repeated armed=true messages do NOT restart the timer.
+  ============================================================================
+  */
+  void callbackStateData(
+      const mavros_msgs::msg::State::SharedPtr msg)
+  {
+      std::lock_guard<std::mutex> lock(data_mutex_);
+
+      const bool was_armed = armed_;
+      const bool new_armed = msg->armed;
+
+      // Ignore repeated state messages.
+      // This prevents restarting the delay whenever MAVROS
+      // publishes another armed=true message.
+      if (was_armed == new_armed) {
+          return;
+      }
+
+      armed_ = new_armed;
+
+      // --------------------------------------------------------
+      // RESET FILTER ON EVERY ARMING STATE TRANSITION
+      // --------------------------------------------------------
+      initialized_ = false;
+
+      x_hat_ = Eigen::VectorXd::Zero(NX);
+      x_posterior_ = Eigen::VectorXd::Zero(NX);
+      P_ = P_init_;
+
+      // Reset continuous heading publication
+      psi_publis_continous_ = 0.0;
+      psi_publish_initialized_ = false;
+
+      // Clear low-rate measurement flags
+      have_fresh_low_rate_ = false;
+      low_rate_update_this_cycle_ = false;
+
+      // Remove previously cached measurements and model inputs
+      observer_latest_ = ObserverData{};
+      observer_cycle_ = ObserverData{};
+
+      // --------------------------------------------------------
+      // DISARMED -> ARMED
+      // --------------------------------------------------------
+      if (armed_) {
+
+          // Start the countdown only on the transition
+          // from disarmed to armed.
+          armed_since_ = SteadyClock::now();
+          arm_time_valid_ = true;
+
+          RCLCPP_INFO(
+              get_logger(),
+              "Vehicle ARMED. Waiting %.2f seconds "
+              "before starting UKF.",
+              startup_delay_sec_);
+      }
+
+      // --------------------------------------------------------
+      // ARMED -> DISARMED
+      // --------------------------------------------------------
+      else {
+
+          // Invalidate the timer
+          arm_time_valid_ = false;
+
+          RCLCPP_INFO(
+              get_logger(),
+              "Vehicle DISARMED. "
+              "UKF stopped and reset.");
+      }
+  }
 
 
   /*
@@ -1214,6 +1346,13 @@ private:
 
 
     std::lock_guard<std::mutex> lock(data_mutex_);
+
+    // --------------------------------------------------------
+    // IGNORE LOW-RATE DATA BEFORE STARTUP DELAY FINISHES
+    // --------------------------------------------------------
+    if (!startupReadyLocked()) {
+        return;
+    }
 
 
     observer_latest_.x           = static_cast<double>(msg->data[0]);
@@ -1323,11 +1462,31 @@ private:
   */
   void callbackImuData(const sensor_msgs::msg::Imu::SharedPtr msg)
   {
+    /*
     if (!armed_) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 2000,
         "System not armed yet. Waiting to start UKF.");
       return;
+    }
+    */
+
+    // --------------------------------------------------------
+    // CHECK ARMING STATUS AND STARTUP WAITING PERIOD
+    // --------------------------------------------------------
+    {
+        std::lock_guard<std::mutex> lock(data_mutex_);
+
+        if (!startupReadyLocked()) {
+
+            RCLCPP_INFO_THROTTLE(
+                get_logger(),
+                *get_clock(),
+                2000,
+                "UKF waiting for arming/startup delay.");
+
+            return;
+        }
     }
 
 
@@ -2051,6 +2210,21 @@ private:
   */
   bool armed_ = false;
   bool initialized_ = false;
+  // ============================================================
+  // STARTUP DELAY VARIABLES
+  // ============================================================
+
+  // Startup delay configured in YAML (seconds)
+  double startup_delay_sec_ = 0.7;
+
+  // Monotonic clock, independent of ROS timestamps
+  using SteadyClock = std::chrono::steady_clock;
+
+  // Time when the vehicle became armed
+  SteadyClock::time_point armed_since_{};
+
+  // Indicates whether the arming time has been recorded
+  bool arm_time_valid_ = false;
 
 
   // True only when a new low-rate packet has arrived

@@ -50,6 +50,12 @@ ament_target_dependencies(ukf_multi_rate_node rclcpp std_msgs sensor_msgs asv_in
 # ADDING EXECUTABLE OF THE multi_rate_ukf_unarm.cpp
 add_executable(multi_rate_ukf_unarm src/multi_rate_ukf_unarm.cpp)
 ament_target_dependencies(multi_rate_ukf_unarm rclcpp std_msgs sensor_msgs asv_interfaces rcl_interfaces tf2)
+
+# ADDING executable of the zkf_multi_rate
+add_executable(zkf_multi_rate src/zkf_multi_rate.cpp)
+ament_target_dependencies(zkf_multi_rate rclcpp std_msgs sensor_msgs asv_interfaces mavros_msgs rcl_interfaces tf2)
+target_link_libraries(zkf_multi_rate Eigen3::Eigen)
+
 # Install Targets
 install(TARGETS
   mux_obs
@@ -60,6 +66,7 @@ install(TARGETS
   observer_core
   ukf_multi_rate_node
   multi_rate_ukf_unarm
+  zkf_multi_rate
 DESTINATION lib/${PROJECT_NAME})
 
 # Install Scripts python

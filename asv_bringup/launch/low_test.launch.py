@@ -325,6 +325,37 @@ def generate_launch_description():
                  PythonExpression(["'/ASV' + str(", my_id, ") + '/observer/state_observer'"]))
         ]
     )
+
+
+    multi_rate_ukf_unarm = Node(
+            package="asv_observer",
+            executable="multi_rate_ukf_unarm",
+            name="multi_rate_ukf_unarm",
+            namespace=namespace_observer,
+            parameters=[
+                {'my_id': my_namespace},
+                config
+            ]
+            #,
+            #remappings=[
+            #    (PythonExpression(["'/ASV' + str(", my_id, ") + '/observer/state_observer_ukf_lowrate_unarmed'"]),
+            #     PythonExpression(["'/ASV' + str(", my_id, ") + '/observer/state_observer_unarmed'"]))
+            #]
+        )
+
+
+    # Adding the zkf_multi_rate node 
+    zkf_multi_rate = Node(
+        package="asv_observer",
+        executable="zkf_multi_rate",
+        name="zkf_multi_rate",
+        namespace=namespace_observer,
+        parameters=[
+            {'my_id': my_namespace},
+            config
+        ]
+
+    )
     ###################################################################
     ##-------------------------ASVs Nodes----------------------------##
     ################################################################### 
@@ -351,8 +382,10 @@ def generate_launch_description():
     nodes.append(observer_core)
     # nodes.append(observer_bejarano)
     # nodes.append(observer_liu)
-    nodes.append(observer_zono)
-    nodes.append(ukf_multi_rate_node)
+    # nodes.append(observer_zono)
+    # nodes.append(ukf_multi_rate_node)
+    nodes.append(zkf_multi_rate)
+    nodes.append(multi_rate_ukf_unarm)
 
     ###################################################################
     ##-----------------------Control Nodes---------------------------##

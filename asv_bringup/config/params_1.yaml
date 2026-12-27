@@ -56,6 +56,8 @@ ASV1:
       ros__parameters:
         Ts: 10.0          # ms -> 100 Hz IMU / UKF loop
         gravity: 9.81
+        # Waiting time after armed=true, in seconds
+        startup_delay_sec: 2.0
 
         Xu: [-0.43339, -0.17045, -0.19241, 0.24955, 0.04492, 0.61079]
         Xv: [0.73622, -0.01373, 0.11022,  0.01553, -0.30762, -0.07875, -0.15763,  0.11109, 0.10155, 0.05417, -0.07715, -0.29490]
@@ -103,9 +105,48 @@ ASV1:
         beta: 2.0
         kappa: 0.0
 
-        startup_delay_sec: 5.0
+        startup_delay_sec: 2.0
 
-        
+    zkf_multi_rate:
+        ros__parameters:
+          my_id: ASV1
+          Ts: 10.0                    # ms, nominal 100 Hz IMU
+          gravity: 9.81
+          # Seconds after armed=true before accepting sensor measurements.
+          # 0.7 s approximates seven skipped 10-Hz packets of the old observer.
+          # Set to 5.0 for a longer stabilization interval if required.
+          startup_delay_sec: 2.0
+
+          # Reuse IDENTIFIED UKF hydrodynamics / input-gain coefficients
+          Xu: [-0.43339, -0.17045, -0.19241, 0.24955, 0.04492, 0.61079]
+          Xv: [0.73622, -0.01373, 0.11022, 0.01553, -0.30762, -0.07875, -0.15763, 0.11109, 0.10155, 0.05417, -0.07715, -0.29490]
+          Xr: [-1.00367, -0.34716, 0.56472, -0.26974, 0.49736, -0.36516, 0.36447, -0.35465, -0.50555, -0.26967, 0.38407, 1.46815]
+
+          # Rotation measurement generator half-widths [psi(rad), gyro(rad/s)]
+          Max_n_r: [0.05, 0.014]
+
+          # Position measurement generator half-widths [GPSx(m), GPSy(m), ax(m/s^2), ay(m/s^2)]
+          Max_n_p: [0.2, 0.2, 0.01, 0.01]
+
+          # Process generator widths [sigma_r_e, b_gy]
+          Max_w_r: [0.03, 0.001]
+
+          # Process generator widths [sigma_u_e, sigma_v_e, b_ax, b_ay]
+          Max_w_p: [0.09, 0.09, 0.005, 0.005]
+
+          # Maximum NUMBER of retained generator columns after reduction,
+          q_r: 400
+          q_p: 900
+
+          # Generator reduction weights W = diag(values)
+          Wr: [1.0, 100.0, 1.0, 1.0]
+          Wp: [1.0, 1.0, 100.0, 100.0, 1.0, 1.0, 1.0, 1.0]
+
+          # MATLAB begins with H_r=I4, H_p=I8. These preserve those defaults.
+          initial_halfwidth_r: [1.0, 1.0, 1.0, 1.0]
+          initial_halfwidth_p: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+          publish_diagnostics: false
+          
   control:
     ifac_llc:
       ros__parameters:
